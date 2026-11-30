@@ -1,0 +1,419 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+             'email_verified' in request.auth.token &&
+             request.auth.token.email_verified == true &&
+             'email' in request.auth.token &&
+             request.auth.token.email == 'sujitkumarrout46@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+             (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Validation Helpers ---
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt']) &&
+             data.keys().hasOnly(['uid', 'email', 'grantedBy', 'createdAt']) &&
+             isValidId(data.uid) &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 120 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+               'userId', 'username', 'instagramHandle', 'niche',
+               'coinsBalance', 'totalCoinsEarned', 'totalCoinsSpent',
+               'dailyStreak', 'lastDailyClaimDay', 'referralCode', 'referredBy',
+               'completedTaskIds', 'followersCount', 'accountStatus',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'username', 'instagramHandle', 'niche',
+               'coinsBalance', 'totalCoinsEarned', 'totalCoinsSpent',
+               'dailyStreak', 'lastDailyClaimDay', 'referralCode', 'referredBy',
+               'completedTaskIds', 'followersCount', 'accountStatus',
+               'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.userId) &&
+             data.username is string && data.username.size() >= 3 && data.username.size() <= 30 &&
+             data.instagramHandle is string && data.instagramHandle.size() >= 1 && data.instagramHandle.size() <= 30 &&
+             data.niche is string && data.niche.size() >= 2 && data.niche.size() <= 30 &&
+             data.coinsBalance is int && data.coinsBalance >= 0 && data.coinsBalance <= 10000000 &&
+             data.totalCoinsEarned is int && data.totalCoinsEarned >= 0 && data.totalCoinsEarned <= 10000000 &&
+             data.totalCoinsSpent is int && data.totalCoinsSpent >= 0 && data.totalCoinsSpent <= 10000000 &&
+             data.dailyStreak is int && data.dailyStreak >= 0 && data.dailyStreak <= 3650 &&
+             data.lastDailyClaimDay is string && data.lastDailyClaimDay.size() <= 20 &&
+             data.referralCode is string && data.referralCode.size() >= 4 && data.referralCode.size() <= 24 &&
+             data.referredBy is string && data.referredBy.size() <= 24 &&
+             data.completedTaskIds is list && data.completedTaskIds.size() <= 50 &&
+             (data.completedTaskIds.size() == 0 || data.completedTaskIds[0] is string) &&
+             data.followersCount is int && data.followersCount >= 0 && data.followersCount <= 2000000000 &&
+             data.accountStatus in ['ACTIVE', 'SUSPENDED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll(['userId', 'type', 'amount', 'title', 'description', 'createdAt']) &&
+             data.keys().hasOnly(['userId', 'type', 'amount', 'title', 'description', 'createdAt']) &&
+             isValidId(data.userId) &&
+             data.type in ['WELCOME_BONUS', 'DAILY_REWARD', 'TASK_REWARD', 'REFERRAL_BONUS', 'PROMOTION_SPEND', 'FEATURED_SPEND', 'ADMIN_ADJUSTMENT'] &&
+             data.amount is int && data.amount != 0 && data.amount >= -1000000 && data.amount <= 1000000 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.description is string && data.description.size() <= 250 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAnalyticsSnapshot(data) {
+      return data.keys().hasAll(['userId', 'dateLabel', 'followers', 'avgLikes', 'avgViews', 'engagementRate', 'createdAt']) &&
+             data.keys().hasOnly(['userId', 'dateLabel', 'followers', 'avgLikes', 'avgViews', 'engagementRate', 'createdAt']) &&
+             isValidId(data.userId) &&
+             data.dateLabel is string && data.dateLabel.size() >= 1 && data.dateLabel.size() <= 20 &&
+             data.followers is int && data.followers >= 0 && data.followers <= 2000000000 &&
+             data.avgLikes is int && data.avgLikes >= 0 && data.avgLikes <= 2000000000 &&
+             data.avgViews is int && data.avgViews >= 0 && data.avgViews <= 2000000000 &&
+             data.engagementRate is number && data.engagementRate >= 0 && data.engagementRate <= 100 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['userId', 'title', 'message', 'category', 'read', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'title', 'message', 'category', 'read', 'createdAt', 'updatedAt']) &&
+             isValidId(data.userId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 300 &&
+             data.category in ['REWARD', 'PROMOTION', 'SYSTEM', 'SUPPORT'] &&
+             data.read is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPromotion(data) {
+      return data.keys().hasAll([
+               'userId', 'instagramHandle', 'displayName', 'niche',
+               'packageName', 'goal', 'coinsSpent', 'targetReach',
+               'currentReach', 'status', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'instagramHandle', 'displayName', 'niche',
+               'packageName', 'goal', 'coinsSpent', 'targetReach',
+               'currentReach', 'status', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.userId) &&
+             data.instagramHandle is string && data.instagramHandle.size() >= 1 && data.instagramHandle.size() <= 30 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+             data.niche is string && data.niche.size() >= 2 && data.niche.size() <= 30 &&
+             data.packageName is string && data.packageName.size() >= 2 && data.packageName.size() <= 50 &&
+             data.goal is string && data.goal.size() >= 1 && data.goal.size() <= 100 &&
+             data.coinsSpent is int && data.coinsSpent >= 10 && data.coinsSpent <= 100000 &&
+             data.targetReach is int && data.targetReach >= 10 && data.targetReach <= 10000000 &&
+             data.currentReach is int && data.currentReach >= 0 && data.currentReach <= 10000000 &&
+             data.status in ['ACTIVE', 'PAUSED', 'COMPLETED', 'REMOVED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFeaturedListing(data) {
+      return data.keys().hasAll([
+               'userId', 'instagramHandle', 'displayName', 'niche',
+               'bio', 'followersLabel', 'tier', 'coinsSpent',
+               'profileClicks', 'status', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'instagramHandle', 'displayName', 'niche',
+               'bio', 'followersLabel', 'tier', 'coinsSpent',
+               'profileClicks', 'status', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.userId) &&
+             data.instagramHandle is string && data.instagramHandle.size() >= 1 && data.instagramHandle.size() <= 30 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+             data.niche is string && data.niche.size() >= 2 && data.niche.size() <= 30 &&
+             data.bio is string && data.bio.size() <= 160 &&
+             data.followersLabel is string && data.followersLabel.size() >= 1 && data.followersLabel.size() <= 20 &&
+             data.tier in ['SPOTLIGHT_24H', 'TOP_CREATOR_72H'] &&
+             data.coinsSpent is int && data.coinsSpent >= 50 && data.coinsSpent <= 100000 &&
+             data.profileClicks is int && data.profileClicks >= 0 && data.profileClicks <= 10000000 &&
+             data.status in ['FEATURED', 'EXPIRED', 'REMOVED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSupportTicket(data) {
+      return data.keys().hasAll([
+               'userId', 'username', 'subject', 'category',
+               'message', 'status', 'adminReply', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'username', 'subject', 'category',
+               'message', 'status', 'adminReply', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.userId) &&
+             data.username is string && data.username.size() >= 1 && data.username.size() <= 30 &&
+             data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 100 &&
+             data.category is string && data.category.size() >= 2 && data.category.size() <= 40 &&
+             data.message is string && data.message.size() >= 5 && data.message.size() <= 1000 &&
+             data.status in ['OPEN', 'IN_PROGRESS', 'RESOLVED'] &&
+             data.adminReply is string && data.adminReply.size() <= 1000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRewardTask(data) {
+      return data.keys().hasAll(['title', 'description', 'coinReward', 'category', 'status', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['title', 'description', 'coinReward', 'category', 'status', 'createdAt', 'updatedAt']) &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+             data.description is string && data.description.size() >= 2 && data.description.size() <= 200 &&
+             data.coinReward is int && data.coinReward >= 5 && data.coinReward <= 5000 &&
+             data.category is string && data.category.size() >= 2 && data.category.size() <= 30 &&
+             data.status in ['ACTIVE', 'PAUSED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Collection Rules ---
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(adminUid) && isValidAdminRecord(incoming()) && incoming().uid == adminUid;
+      allow update: if isAdmin() && isValidId(adminUid) && isValidAdminRecord(incoming()) &&
+                       incoming().uid == existing().uid && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(adminUid);
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().coinsBalance <= 200 &&
+                       incoming().totalCoinsEarned <= 200 &&
+                       incoming().totalCoinsSpent == 0 &&
+                       incoming().accountStatus == 'ACTIVE';
+
+      allow update: if isSignedIn() && isValidId(userId) && isValidUserProfile(incoming()) && (
+        isAdmin() ||
+        (
+          isOwner(userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().referralCode == existing().referralCode &&
+          incoming().accountStatus == existing().accountStatus &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'username', 'instagramHandle', 'niche', 'coinsBalance',
+            'totalCoinsEarned', 'totalCoinsSpent', 'dailyStreak',
+            'lastDailyClaimDay', 'referredBy', 'completedTaskIds',
+            'followersCount', 'updatedAt'
+          ])
+        )
+      );
+
+      allow delete: if isAdmin() && isValidId(userId);
+
+      // Subcollection: Coin Transactions
+      match /transactions/{txId} {
+        allow get: if isValidId(userId) && isValidId(txId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(txId) &&
+                         (isOwner(userId) || isAdmin()) &&
+                         isValidTransaction(incoming()) &&
+                         incoming().userId == userId;
+        allow update: if isAdmin() && isValidId(userId) && isValidId(txId) && isValidTransaction(incoming()) &&
+                         incoming().userId == existing().userId && incoming().createdAt == existing().createdAt;
+        allow delete: if isAdmin() && isValidId(userId) && isValidId(txId);
+      }
+
+      // Subcollection: Instagram Analytics Snapshots
+      match /analytics_snapshots/{snapshotId} {
+        allow get: if isValidId(userId) && isValidId(snapshotId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(snapshotId) &&
+                         isValidAnalyticsSnapshot(incoming()) &&
+                         incoming().userId == userId;
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(snapshotId) &&
+                         isValidAnalyticsSnapshot(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'dateLabel', 'followers', 'avgLikes', 'avgViews', 'engagementRate'
+                         ]);
+        allow delete: if isValidId(userId) && isValidId(snapshotId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Subcollection: Notifications & Reward Alerts
+      match /notifications/{notificationId} {
+        allow get: if isValidId(userId) && isValidId(notificationId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(notificationId) &&
+                         (isOwner(userId) || isAdmin()) &&
+                         isValidNotification(incoming()) &&
+                         incoming().userId == userId;
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(notificationId) &&
+                         (isOwner(userId) || isAdmin()) &&
+                         isValidNotification(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(notificationId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // Top-level: Creator Promotions
+    match /promotions/{promotionId} {
+      allow get: if isSignedIn() && isValidId(promotionId) &&
+                    (isAdmin() || existing().userId == request.auth.uid || existing().status == 'ACTIVE');
+      allow list: if isSignedIn() &&
+                    (isAdmin() || resource.data.userId == request.auth.uid || resource.data.status == 'ACTIVE');
+
+      allow create: if isSignedIn() &&
+                       isValidId(promotionId) &&
+                       isValidPromotion(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().currentReach == 0 &&
+                       incoming().status == 'ACTIVE';
+
+      allow update: if isSignedIn() && isValidId(promotionId) && isValidPromotion(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+        isAdmin() ||
+        (
+          existing().userId == request.auth.uid &&
+          existing().status != 'REMOVED' &&
+          incoming().status in ['ACTIVE', 'PAUSED', 'COMPLETED'] &&
+          incoming().coinsSpent == existing().coinsSpent &&
+          incoming().targetReach == existing().targetReach &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['goal', 'status', 'updatedAt'])
+        ) ||
+        (
+          existing().status == 'ACTIVE' &&
+          incoming().currentReach == existing().currentReach + 1 &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['currentReach', 'updatedAt'])
+        )
+      );
+
+      allow delete: if isSignedIn() && isValidId(promotionId) &&
+                       (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // Top-level: Featured Profile Listings
+    match /featured_listings/{listingId} {
+      allow get: if isSignedIn() && isValidId(listingId) &&
+                    (isAdmin() || existing().userId == request.auth.uid || existing().status == 'FEATURED');
+      allow list: if isSignedIn() &&
+                    (isAdmin() || resource.data.userId == request.auth.uid || resource.data.status == 'FEATURED');
+
+      allow create: if isSignedIn() &&
+                       isValidId(listingId) &&
+                       isValidFeaturedListing(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().profileClicks == 0 &&
+                       incoming().status == 'FEATURED';
+
+      allow update: if isSignedIn() && isValidId(listingId) && isValidFeaturedListing(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+        isAdmin() ||
+        (
+          existing().userId == request.auth.uid &&
+          existing().status != 'REMOVED' &&
+          incoming().status in ['FEATURED', 'EXPIRED'] &&
+          incoming().coinsSpent == existing().coinsSpent &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['bio', 'followersLabel', 'status', 'updatedAt'])
+        ) ||
+        (
+          existing().status == 'FEATURED' &&
+          incoming().profileClicks == existing().profileClicks + 1 &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['profileClicks', 'updatedAt'])
+        )
+      );
+
+      allow delete: if isSignedIn() && isValidId(listingId) &&
+                       (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // Top-level: Help & Support Tickets
+    match /support_tickets/{ticketId} {
+      allow get: if isSignedIn() && isValidId(ticketId) &&
+                    (isAdmin() || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() &&
+                    (isAdmin() || resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(ticketId) &&
+                       isValidSupportTicket(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'OPEN' &&
+                       incoming().adminReply == '';
+
+      allow update: if isAdmin() &&
+                       isValidId(ticketId) &&
+                       isValidSupportTicket(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminReply', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(ticketId);
+    }
+
+    // Top-level: Admin-Managed Reward Tasks
+    match /reward_tasks/{taskId} {
+      allow get: if isSignedIn() && isValidId(taskId) &&
+                    (isAdmin() || existing().status == 'ACTIVE');
+      allow list: if isSignedIn() &&
+                    (isAdmin() || resource.data.status == 'ACTIVE');
+      allow create: if isAdmin() && isValidId(taskId) && isValidRewardTask(incoming());
+      allow update: if isAdmin() && isValidId(taskId) && isValidRewardTask(incoming()) &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(taskId);
+    }
+  }
+}

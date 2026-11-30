@@ -1,0 +1,194 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized platform administrator record keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Admin Firebase Auth UID" },
+        "email": { "type": "string", "description": "Admin verified email" },
+        "grantedBy": { "type": "string", "description": "UID or email of granting admin" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["uid", "email", "grantedBy", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Creator account profile, coin wallet balance, daily streak, and referral state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "username": { "type": "string", "description": "InstaGrow username (3-30 chars)" },
+        "instagramHandle": { "type": "string", "description": "Public Instagram handle without password" },
+        "niche": { "type": "string", "description": "Creator niche category" },
+        "coinsBalance": { "type": "integer", "description": "Current available coin balance" },
+        "totalCoinsEarned": { "type": "integer", "description": "Lifetime coins earned" },
+        "totalCoinsSpent": { "type": "integer", "description": "Lifetime coins spent" },
+        "dailyStreak": { "type": "integer", "description": "Current daily login streak count" },
+        "lastDailyClaimDay": { "type": "string", "description": "YYYY-MM-DD of last claimed daily reward" },
+        "referralCode": { "type": "string", "description": "Unique creator referral code" },
+        "referredBy": { "type": "string", "description": "Referral code claimed by this user" },
+        "completedTaskIds": { "type": "array", "description": "List of completed one-time task IDs (max 30)" },
+        "followersCount": { "type": "integer", "description": "Latest tracked Instagram followers count" },
+        "accountStatus": { "type": "string", "enum": ["ACTIVE", "SUSPENDED"], "description": "Account status" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "username", "instagramHandle", "niche", "coinsBalance", "totalCoinsEarned", "totalCoinsSpent", "dailyStreak", "lastDailyClaimDay", "referralCode", "referredBy", "completedTaskIds", "followersCount", "accountStatus", "createdAt", "updatedAt"]
+    },
+    "CoinTransaction": {
+      "title": "CoinTransaction",
+      "description": "Immutable ledger entry for earned or spent coins.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID" },
+        "type": { "type": "string", "enum": ["WELCOME_BONUS", "DAILY_REWARD", "TASK_REWARD", "REFERRAL_BONUS", "PROMOTION_SPEND", "FEATURED_SPEND", "ADMIN_ADJUSTMENT"] },
+        "amount": { "type": "integer", "description": "Positive for credit, negative for spend" },
+        "title": { "type": "string", "description": "Short transaction title" },
+        "description": { "type": "string", "description": "Details about the transaction" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "type", "amount", "title", "description", "createdAt"]
+    },
+    "AnalyticsSnapshot": {
+      "title": "AnalyticsSnapshot",
+      "description": "Tracked Instagram followers, likes, views, and engagement rate point.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID" },
+        "dateLabel": { "type": "string", "description": "Short label for chart axis" },
+        "followers": { "type": "integer", "description": "Followers count" },
+        "avgLikes": { "type": "integer", "description": "Average post likes" },
+        "avgViews": { "type": "integer", "description": "Average reel/story views" },
+        "engagementRate": { "type": "number", "description": "Calculated engagement percentage" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "dateLabel", "followers", "avgLikes", "avgViews", "engagementRate", "createdAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "User notification and reward alert.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID" },
+        "title": { "type": "string", "description": "Notification title" },
+        "message": { "type": "string", "description": "Notification message body" },
+        "category": { "type": "string", "enum": ["REWARD", "PROMOTION", "SYSTEM", "SUPPORT"] },
+        "read": { "type": "boolean", "description": "Whether the user has read this alert" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "title", "message", "category", "read", "createdAt", "updatedAt"]
+    },
+    "CreatorPromotion": {
+      "title": "CreatorPromotion",
+      "description": "Creator promotion campaign funded by coins.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Creator UID" },
+        "instagramHandle": { "type": "string", "description": "Public Instagram handle" },
+        "displayName": { "type": "string", "description": "Creator display name" },
+        "niche": { "type": "string", "description": "Niche category" },
+        "packageName": { "type": "string", "description": "Selected promotion tier name" },
+        "goal": { "type": "string", "description": "Growth goal or caption" },
+        "coinsSpent": { "type": "integer", "description": "Coins allocated to campaign" },
+        "targetReach": { "type": "integer", "description": "Target organic reach" },
+        "currentReach": { "type": "integer", "description": "Current organic reach/clicks" },
+        "status": { "type": "string", "enum": ["ACTIVE", "PAUSED", "COMPLETED", "REMOVED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "instagramHandle", "displayName", "niche", "packageName", "goal", "coinsSpent", "targetReach", "currentReach", "status", "createdAt", "updatedAt"]
+    },
+    "FeaturedListing": {
+      "title": "FeaturedListing",
+      "description": "Featured creator profile listing visible in the community discovery feed.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Creator UID" },
+        "instagramHandle": { "type": "string", "description": "Public Instagram handle" },
+        "displayName": { "type": "string", "description": "Creator display name" },
+        "niche": { "type": "string", "description": "Creator niche" },
+        "bio": { "type": "string", "description": "Short creator spotlight pitch" },
+        "followersLabel": { "type": "string", "description": "Formatted followers label" },
+        "tier": { "type": "string", "enum": ["SPOTLIGHT_24H", "TOP_CREATOR_72H"] },
+        "coinsSpent": { "type": "integer", "description": "Coins spent for featured slot" },
+        "profileClicks": { "type": "integer", "description": "Organic profile visits count" },
+        "status": { "type": "string", "enum": ["FEATURED", "EXPIRED", "REMOVED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "instagramHandle", "displayName", "niche", "bio", "followersLabel", "tier", "coinsSpent", "profileClicks", "status", "createdAt", "updatedAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Help and support inquiry submitted by a creator.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Submitter UID" },
+        "username": { "type": "string", "description": "Submitter username" },
+        "subject": { "type": "string", "description": "Ticket subject" },
+        "category": { "type": "string", "description": "Ticket category" },
+        "message": { "type": "string", "description": "Detailed message" },
+        "status": { "type": "string", "enum": ["OPEN", "IN_PROGRESS", "RESOLVED"] },
+        "adminReply": { "type": "string", "description": "Admin response text" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "username", "subject", "category", "message", "status", "adminReply", "createdAt", "updatedAt"]
+    },
+    "RewardTask": {
+      "title": "RewardTask",
+      "description": "Admin-managed activity task that rewards creators with coins.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Task title" },
+        "description": { "type": "string", "description": "Task instructions" },
+        "coinReward": { "type": "integer", "description": "Coins awarded on completion" },
+        "category": { "type": "string", "description": "Task category" },
+        "status": { "type": "string", "enum": ["ACTIVE", "PAUSED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["title", "description", "coinReward", "category", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role directory"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Creator account profile and coin wallet"
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/CoinTransaction" },
+      "description": "Creator coin transaction history"
+    },
+    "/users/{userId}/analytics_snapshots/{snapshotId}": {
+      "schema": { "$ref": "#/entities/AnalyticsSnapshot" },
+      "description": "Tracked Instagram followers, likes, and views analytics"
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "Creator reward and system notifications"
+    },
+    "/promotions/{promotionId}": {
+      "schema": { "$ref": "#/entities/CreatorPromotion" },
+      "description": "Creator promotion campaigns"
+    },
+    "/featured_listings/{listingId}": {
+      "schema": { "$ref": "#/entities/FeaturedListing" },
+      "description": "Featured creator profile listings"
+    },
+    "/support_tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Creator help and support tickets"
+    },
+    "/reward_tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/RewardTask" },
+      "description": "Admin-managed reward tasks"
+    }
+  }
+}

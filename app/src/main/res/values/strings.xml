@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">InstaGrow Coins</string>
+    <string name="tagline_no_password">No Instagram password ever required</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="nav_dashboard">Home</string>
+    <string name="nav_discover">Promote</string>
+    <string name="nav_analytics">Tracker</string>
+    <string name="nav_wallet">Wallet</string>
+    <string name="nav_profile">More</string>
+    <string name="cd_notifications">Notifications</string>
+    <string name="cd_admin_console">Admin Dashboard</string>
+    <string name="cd_hero_banner">Creator growth illustration</string>
+    <string name="cd_referral_gift">Referral reward illustration</string>
+</resources>

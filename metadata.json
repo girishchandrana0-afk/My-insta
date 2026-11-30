@@ -1,0 +1,6 @@
+{
+  "name": "InstaGrow Coins",
+  "description": "Organic Instagram creator growth app with daily coin rewards, referral program, creator promotion, featured listings, analytics tracker, and admin management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
